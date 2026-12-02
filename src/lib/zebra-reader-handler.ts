@@ -292,7 +292,7 @@ export async function handleZebraReaderPost(
 
   if (error) {
     await writeDebug(tags.length, `database error: ${error.message}`);
-    return respond({ error: "Database error", detail: error.message }, 500);
+    return respond({ error: "Database error" }, 500);
   }
 
   // Auto-link any new EPCs to items via SGTIN decoding.
