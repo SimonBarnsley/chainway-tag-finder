@@ -40,6 +40,7 @@ type Listener<T> = (data: T) => void;
 type RemovableHandle = { remove: () => void };
 
 interface ZebraRFIDNative {
+  checkReaderAvailability?: () => Promise<{ available: boolean }>;
   init: (opts?: { transport?: "service_serial" }) => Promise<{
     success: boolean;
     error?: string;
@@ -83,6 +84,20 @@ export function useReaderConnection(): ReaderConnection {
   );
   const isNative = typeof window !== "undefined" && window.Capacitor?.isNativePlatform() === true;
   const plugin = isNative ? window.Capacitor?.Plugins?.ZebraRFID : undefined;
+
+  useEffect(() => {
+    if (connection !== "unknown" || !plugin?.checkReaderAvailability) return;
+    let cancelled = false;
+    const setAvailability = (available: boolean) => {
+      if (!cancelled && getReaderConnection() === "unknown") {
+        updateReaderConnection(available ? "available" : "disconnected");
+      }
+    };
+    plugin.checkReaderAvailability()
+      .then(({ available }) => setAvailability(available))
+      .catch(() => setAvailability(false));
+    return () => { cancelled = true; };
+  }, [connection, plugin]);
 
   useEffect(() => {
     if (!plugin) {
@@ -160,7 +175,11 @@ export function useZebraSdk(options: {
       });
     return () => {
       cancelled = true;
-      updateReaderConnection("unknown");
+      if (!plugin.checkReaderAvailability) {
+        updateReaderConnection("unknown");
+      } else if (getReaderConnection() === "connected") {
+        updateReaderConnection("available");
+      }
       plugin.release().catch(() => undefined);
     };
   }, [plugin, options.enabled]);

@@ -22,6 +22,13 @@ export function HandheldShell({
   };
   const navigate = useNavigate();
   const readerConnection = useReaderConnection();
+  const readerReady = readerConnection === "available" || readerConnection === "connected";
+  const readerStatus = {
+    available: "RFID reader available",
+    connected: "RFID reader connected",
+    disconnected: "RFID reader disconnected",
+    unknown: "RFID reader status unknown",
+  }[readerConnection];
   const [online, setOnline] = useState(true);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -65,25 +72,13 @@ export function HandheldShell({
         </div>
         <div
           className="flex items-center gap-1"
-          title={
-            readerConnection === "connected"
-              ? "RFID reader connected"
-              : readerConnection === "disconnected"
-                ? "RFID reader disconnected"
-                : "RFID reader status unknown"
-          }
-          aria-label={
-            readerConnection === "connected"
-              ? "RFID reader connected"
-              : readerConnection === "disconnected"
-                ? "RFID reader disconnected"
-                : "RFID reader status unknown"
-          }
+          title={readerStatus}
+          aria-label={readerStatus}
         >
           <RadioTower
             className={cn(
               "h-5 w-5",
-              readerConnection === "connected" && "text-success",
+              readerReady && "text-success",
               readerConnection === "disconnected" && "text-destructive",
               readerConnection === "unknown" && "text-muted-foreground/40",
             )}
@@ -91,12 +86,12 @@ export function HandheldShell({
           <span
             className={cn(
               "text-[10px] font-medium leading-none",
-              readerConnection === "connected" && "text-success",
+              readerReady && "text-success",
               readerConnection === "disconnected" && "text-destructive",
               readerConnection === "unknown" && "text-muted-foreground/40",
             )}
           >
-            {readerConnection === "connected" ? "RFID" : readerConnection === "disconnected" ? "No RFID" : "—"}
+            {readerReady ? "RFID" : readerConnection === "disconnected" ? "No RFID" : "—"}
           </span>
         </div>
         {!back && (

@@ -1,4 +1,4 @@
-export type ReaderConnection = "connected" | "disconnected" | "unknown";
+export type ReaderConnection = "available" | "connected" | "disconnected" | "unknown";
 
 // A successful SDK connection is evidence even when Android emits no event.
 // Retain it across header remounts; never assume that plugin presence means connected.
