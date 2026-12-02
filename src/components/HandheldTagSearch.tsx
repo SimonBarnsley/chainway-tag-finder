@@ -29,6 +29,7 @@ export function HandheldTagSearch({ epc, onClose }: { epc: string; onClose: () =
       onClose={onClose}
       sdk={zebra.isNativeSdkAvailable ? {
         available: true,
+        readerName: zebra.readerName,
         isScanning: zebra.isScanning,
         startScan: zebra.startScan,
         stopScan: zebra.stopScan,

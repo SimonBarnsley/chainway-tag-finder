@@ -221,6 +221,7 @@ function StockCheck() {
                 zebra.isNativeSdkAvailable
                   ? {
                       available: true,
+                      readerName: zebra.readerName,
                       isScanning: zebra.isScanning,
                       startScan: zebra.startScan,
                       stopScan: zebra.stopScan,

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Crosshair, X, Volume2, VolumeX, Play, Square, ExternalLink, ClipboardCopy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { TagProximityMeter, validLocateProximity } from "@/components/TagProximityMeter";
+import { displayProximity, TagProximityMeter, validLocateProximity } from "@/components/TagProximityMeter";
 
 interface LastScan {
   epc: string;
@@ -31,6 +31,7 @@ interface GeigerSearchProps {
   /** Optional manual scan controls — shown when the native Zebra SDK is available */
   sdk?: {
     available: boolean;
+    readerName?: string | null;
     isScanning: boolean;
     startScan: () => Promise<void>;
     stopScan: () => Promise<void>;
@@ -105,6 +106,7 @@ export function GeigerSearch({ targetEpc, lastScan, onClose, sdk, nativeProximit
   const lastHitRef = useRef(0);
   const lastSeqRef = useRef(0);
   const beepLoopRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const latestCadenceReading = useRef<{ percent: number; receivedAt: number } | null>(null);
   const signalRef = useRef(0);
   signalRef.current = signal;
   const usingRssiRef = useRef(false);
@@ -261,14 +263,38 @@ export function GeigerSearch({ targetEpc, lastScan, onClose, sdk, nativeProximit
     };
   }, [signal, soundEnabled, playBeep, proximityOnly]);
 
-  // Handheld beeps have a fixed cadence, pitch and duration, independent of proximity.
-  // The existing trigger listener owns start/stop; a retained reading never keeps audio running.
   const locatingActive = sdk?.isLocating === true;
+  const chainwayLocate = proximityOnly && sdk?.readerName?.startsWith("Chainway ") === true;
+
+  useEffect(() => {
+    const percent = displayProximity(validLocateProximity(nativeProximity?.value));
+    latestCadenceReading.current = chainwayLocate && percent !== null
+      ? { percent, receivedAt: performance.now() }
+      : null;
+  }, [chainwayLocate, nativeProximity]);
+
   useEffect(() => {
     if (!proximityOnly || !soundEnabled || !locatingActive) return;
-    const timer = setInterval(() => playBeep(50), 400);
-    return () => clearInterval(timer);
-  }, [proximityOnly, soundEnabled, locatingActive, playBeep]);
+    if (!chainwayLocate) {
+      const timer = setInterval(() => playBeep(50), 400);
+      return () => clearInterval(timer);
+    }
+
+    let lastBeepAt = -Infinity;
+    const timer = setInterval(() => {
+      const reading = latestCadenceReading.current;
+      const now = performance.now();
+      if (!reading || reading.percent === 0 || now - reading.receivedAt > 1000) return;
+      const interval = 800 - reading.percent * 7;
+      if (now - lastBeepAt < interval) return;
+      lastBeepAt = now;
+      playBeep(50);
+    }, 25);
+    return () => {
+      clearInterval(timer);
+      latestCadenceReading.current = null;
+    };
+  }, [chainwayLocate, proximityOnly, soundEnabled, locatingActive, playBeep, targetEpc]);
 
   useEffect(() => () => {
     audioCtxRef.current?.close().catch(() => undefined);
