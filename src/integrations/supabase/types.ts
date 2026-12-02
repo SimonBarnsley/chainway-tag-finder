@@ -32,6 +32,7 @@ export type Database = {
           target_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_slug: string
           condition_type?: string
@@ -90,6 +91,7 @@ export type Database = {
           recipient_user_id: string
           rule_id: string | null
         }
+        ComputedFields: never
         Insert: {
           company_slug: string
           created_at?: string
@@ -139,10 +141,11 @@ export type Database = {
           map_id: string
           max_capacity: number
           reader_id: string | null
-          shape_data: Json
+          shape_data: NonNullable<Json>
           shape_kind: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           antenna_port?: number | null
           capacity?: number
@@ -155,7 +158,7 @@ export type Database = {
           map_id: string
           max_capacity?: number
           reader_id?: string | null
-          shape_data: Json
+          shape_data: NonNullable<Json>
           shape_kind: string
           updated_at?: string
         }
@@ -171,7 +174,7 @@ export type Database = {
           map_id?: string
           max_capacity?: number
           reader_id?: string | null
-          shape_data?: Json
+          shape_data?: NonNullable<Json>
           shape_kind?: string
           updated_at?: string
         }
@@ -202,6 +205,7 @@ export type Database = {
           user_email: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           company_slug: string
@@ -229,6 +233,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -250,6 +255,7 @@ export type Database = {
           created_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           api_key: string
           company_slug: string
@@ -274,6 +280,7 @@ export type Database = {
           scan_retention_days: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           alert_retention_days?: number
           company_slug: string
@@ -305,6 +312,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -337,6 +345,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -365,6 +374,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -394,6 +404,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           antenna_count?: number
           company_slug: string
@@ -426,15 +437,16 @@ export type Database = {
           company_slug: string
           created_at: string
           id: string
-          request_data: Json
+          request_data: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted: number
           company_slug: string
           created_at?: string
           id: string
-          request_data: Json
+          request_data: NonNullable<Json>
           user_id: string
         }
         Update: {
@@ -442,7 +454,7 @@ export type Database = {
           company_slug?: string
           created_at?: string
           id?: string
-          request_data?: Json
+          request_data?: NonNullable<Json>
           user_id?: string
         }
         Relationships: []
@@ -470,6 +482,7 @@ export type Database = {
           weight_unit: string | null
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           company_prefix?: string | null
@@ -527,6 +540,7 @@ export type Database = {
           location_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_slug: string
           created_at?: string
@@ -559,6 +573,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           barcode?: string | null
           company_slug: string
@@ -592,6 +607,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_name?: string | null
           company_slug?: string | null
@@ -628,6 +644,7 @@ export type Database = {
           location: string
           reader_id: string
         }
+        ComputedFields: never
         Insert: {
           antenna_port: number
           company_slug: string
@@ -670,6 +687,7 @@ export type Database = {
           scan_count: number
           tid: string | null
         }
+        ComputedFields: never
         Insert: {
           company_slug: string
           device_name?: string | null
@@ -707,6 +725,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -739,6 +758,7 @@ export type Database = {
           rssi: number | null
           scan_count: number
         }
+        ComputedFields: never
         Insert: {
           change_kind: string
           company_slug: string
@@ -775,6 +795,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -800,6 +821,7 @@ export type Database = {
           id: string
           item_id: string
         }
+        ComputedFields: never
         Insert: {
           company_slug?: string | null
           created_at?: string
@@ -832,6 +854,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -861,6 +884,7 @@ export type Database = {
           remote_ip: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           company_slug?: string | null
           content_length?: number | null
@@ -901,7 +925,10 @@ export type Database = {
     }
     Functions: {
       can_manage_company: { Args: { _company: string }; Returns: boolean }
-      cleanup_zebra_debug_logs: { Args: never; Returns: undefined }
+      cleanup_zebra_debug_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       company_exists: { Args: { _name: string }; Returns: boolean }
       generate_slug: { Args: { input: string }; Returns: string }
       get_user_company_slug: { Args: { _user_id: string }; Returns: string }
