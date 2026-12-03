@@ -679,6 +679,7 @@ export type Database = {
           device_name: string | null
           epc: string
           first_seen: string
+          handheld_hold_until: string | null
           id: string
           last_seen: string
           location: string | null
@@ -693,6 +694,7 @@ export type Database = {
           device_name?: string | null
           epc: string
           first_seen?: string
+          handheld_hold_until?: string | null
           id?: string
           last_seen?: string
           location?: string | null
@@ -706,6 +708,7 @@ export type Database = {
           device_name?: string | null
           epc?: string
           first_seen?: string
+          handheld_hold_until?: string | null
           id?: string
           last_seen?: string
           location?: string | null

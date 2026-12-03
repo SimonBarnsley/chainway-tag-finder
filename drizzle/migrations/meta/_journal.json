@@ -64,6 +64,13 @@
       "when": 1793352176338,
       "tag": "0008_signup_requires_company_admin_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796326302482,
+      "tag": "0009_handheld_move_hold",
+      "breakpoints": true
     }
   ]
 }
