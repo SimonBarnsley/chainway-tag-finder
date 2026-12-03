@@ -1,6 +1,6 @@
 import { wildcardTest } from "@/lib/csv-safe";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Map as MapIcon, ArrowLeft, Pencil, RefreshCw, MapPin, Search, X } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { AuthGuard } from "@/components/AuthGuard";
@@ -83,9 +83,15 @@ function Viewer() {
   const [hoveredEpc, setHoveredEpc] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
+  const hasLoadedRef = useRef(false);
   const fetchAll = useCallback(async () => {
-    if (!companySlug) return;
-    setLoading(true);
+    if (!companySlug) {
+      setLoading(false);
+      return;
+    }
+    // Only show the loading message on the first load; background refreshes
+    // keep the current map on screen instead of blanking it every 15 seconds.
+    if (!hasLoadedRef.current) setLoading(true);
     try {
       const [mapRes, locRes] = await Promise.all([
         supabase
@@ -170,8 +176,11 @@ function Viewer() {
         setItemByEpc(m);
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to load map");
+      if (!hasLoadedRef.current) {
+        toast.error(err instanceof Error ? err.message : "Failed to load map");
+      }
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
     }
   }, [companySlug]);

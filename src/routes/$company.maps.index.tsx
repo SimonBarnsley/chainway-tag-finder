@@ -31,7 +31,10 @@ function Content() {
   const [loading, setLoading] = useState(true);
 
   const fetch = useCallback(async () => {
-    if (!companySlug) return;
+    if (!companySlug) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [mapRes, locRes] = await Promise.all([
