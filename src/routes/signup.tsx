@@ -49,7 +49,7 @@ function SignupPage() {
           password,
           displayName: displayName.trim() || undefined,
           companyName: company,
-          redirectTo: window.location.origin,
+          redirectTo: `${window.location.origin}/signin`,
         },
       });
       if (!res.ok) {

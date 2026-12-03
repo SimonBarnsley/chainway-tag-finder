@@ -124,7 +124,7 @@ export function useAuth() {
       password,
       options: {
         data: { display_name: displayName, company_name: companyName },
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}/signin`,
       },
     });
     if (error) throw error;

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { isHandheldMode } from "@/lib/handheld-mode";
+import { signInDestination } from "@/lib/sign-in-destination";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
@@ -44,12 +45,8 @@ function SignInPage() {
 
   useEffect(() => {
     if (checkingCompany) return; // wait until the company check completes
-    if (!isLoading && isAuthenticated && isHandheldMode()) {
-      navigate({ to: "/handheld" });
-    } else if (!isLoading && isAuthenticated) {
-      // Desktop browsers land on the role-appropriate dashboard.
-      const target = isAdmin ? "/$company/admin-dashboard" : "/$company/dashboard";
-      navigate({ to: target, params: { company: companySlug ?? "default" } });
+    if (!isLoading && isAuthenticated) {
+      navigate(signInDestination({ companySlug, isAdmin, handheld: isHandheldMode() }));
     }
   }, [isAuthenticated, isLoading, isAdmin, companySlug, checkingCompany, navigate]);
 
@@ -69,6 +66,7 @@ function SignInPage() {
       await signIn(email, password);
 
       const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Your sign-in session could not be confirmed. Please try again.");
       const { data: profile } = await supabase
         .from("profiles")
         .select("company_slug, company_name, pending_company_name")
@@ -92,20 +90,12 @@ function SignInPage() {
       const { data: roles } = await supabase
         .from("user_roles")
         .select("role")
-        .eq("user_id", user!.id);
+        .eq("user_id", user.id);
       const roleSet = new Set((roles ?? []).map((r) => r.role as string));
       const admin = roleSet.has("admin") || roleSet.has("super_admin");
 
       toast.success("Logged in successfully");
-      if (isHandheldMode()) {
-        navigate({ to: "/handheld" });
-      } else {
-        const target = admin ? "/$company/admin-dashboard" : "/$company/dashboard";
-        navigate({
-          to: target,
-          params: { company: profile.company_slug ?? "default" },
-        });
-      }
+      navigate(signInDestination({ companySlug: profile.company_slug, isAdmin: admin, handheld: isHandheldMode() }));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Login failed";
       toast.error(msg);

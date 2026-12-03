@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { isHandheldMode } from "@/lib/handheld-mode";
+import { signInDestination } from "@/lib/sign-in-destination";
 
 export const Route = createFileRoute("/mfa")({
   component: MfaPage,
@@ -50,6 +53,7 @@ function rebrandTotpUri(raw: string): string {
 
 function MfaPage() {
   const navigate = useNavigate();
+  const { companySlug, isAdmin, isLoading: authLoading } = useAuth();
   const [mode, setMode] = useState<Mode>("loading");
   const [factorId, setFactorId] = useState("");
   const [qr, setQr] = useState("");
@@ -115,7 +119,7 @@ function MfaPage() {
       } else {
         toast.success("Verified");
       }
-      navigate({ to: "/" });
+      await navigate(signInDestination({ companySlug, isAdmin, handheld: isHandheldMode() }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Invalid code");
     } finally {
@@ -165,7 +169,7 @@ function MfaPage() {
               <Label htmlFor="code">Code</Label>
               <Input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456" required />
             </div>
-            <Button type="submit" className="w-full" disabled={busy || code.length !== 6}>
+            <Button type="submit" className="w-full" disabled={busy || authLoading || code.length !== 6}>
               {busy ? "Checking…" : "Verify"}
             </Button>
             <Button type="button" variant="ghost" className="w-full" onClick={async () => { await supabase.auth.signOut(); navigate({ to: "/signin" }); }}>

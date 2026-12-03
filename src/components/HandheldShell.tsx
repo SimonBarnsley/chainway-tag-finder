@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useReaderConnection } from "@/hooks/use-zebra-sdk";
 import { setHandheldMode } from "@/lib/handheld-mode";
+import { signInDestination } from "@/lib/sign-in-destination";
 import { cn } from "@/lib/utils";
 
 /** Minimal full-screen frame for the handheld app: sign-in gate, title, back button. */
@@ -17,7 +18,7 @@ export function HandheldShell({
   back?: boolean;
   children: React.ReactNode;
 }) {
-  const { isAuthenticated, isLoading, signOut, companyName } = useAuth() as ReturnType<typeof useAuth> & {
+  const { isAuthenticated, isLoading, signOut, companyName, companySlug, isAdmin } = useAuth() as ReturnType<typeof useAuth> & {
     companyName?: string | null;
   };
   const navigate = useNavigate();
@@ -100,7 +101,7 @@ export function HandheldShell({
             size="sm"
             onClick={() => {
               setHandheldMode(false);
-              navigate({ to: "/" });
+              navigate(signInDestination({ companySlug, isAdmin, handheld: false }));
             }}
           >
             Full app
