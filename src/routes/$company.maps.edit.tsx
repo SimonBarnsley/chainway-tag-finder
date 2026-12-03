@@ -62,7 +62,7 @@ function EditPage() {
 
 function Editor() {
   const { company } = Route.useParams();
-  const { companySlug } = useAuth();
+  const { companySlug, isLoading: authLoading } = useAuth();
 
   const [mapId, setMapId] = useState<string | null>(null);
   const [imagePath, setImagePath] = useState<string | null>(null);
@@ -81,16 +81,20 @@ function Editor() {
 
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   
   const fileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const fetchAll = useCallback(async () => {
+    if (authLoading) return;
     if (!companySlug) {
+      setLoadError("Company details could not be loaded. Please refresh or sign in again.");
       setLoading(false);
       return;
     }
     setLoading(true);
+    setLoadError(null);
     try {
       const [mapRes, locRes] = await Promise.all([
         supabase
@@ -164,11 +168,12 @@ function Editor() {
         setZones([]);
       }
     } catch (err: unknown) {
+      setLoadError("The floor plan could not be loaded. Please try again; this does not mean it has been deleted.");
       toast.error(err instanceof Error ? err.message : "Failed to load");
     } finally {
       setLoading(false);
     }
-  }, [companySlug]);
+  }, [companySlug, authLoading]);
 
   useEffect(() => {
     fetchAll();
@@ -481,7 +486,7 @@ function Editor() {
             />
             <Button
               onClick={() => fileRef.current?.click()}
-              disabled={uploading}
+              disabled={uploading || authLoading || loading || !!loadError}
               size="sm"
               className="gap-1 shrink-0"
             >
@@ -491,8 +496,13 @@ function Editor() {
           </CardContent>
         </Card>
 
-        {loading ? (
+        {authLoading || loading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : loadError ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-destructive">{loadError}</p>
+            <Button variant="outline" size="sm" onClick={fetchAll}>Try again</Button>
+          </div>
         ) : !imageUrl ? (
           <Card>
             <CardContent className="p-6 text-center space-y-2">

@@ -24,18 +24,22 @@ function MapsPage() {
 
 function Content() {
   const { company } = Route.useParams();
-  const { companySlug, isAdmin } = useAuth();
+  const { companySlug, isAdmin, isLoading: authLoading } = useAuth();
   const [hasMap, setHasMap] = useState(false);
   const [zoneCount, setZoneCount] = useState(0);
   const [locationCount, setLocationCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetch = useCallback(async () => {
+    if (authLoading) return;
     if (!companySlug) {
+      setLoadError("Company details could not be loaded. Please refresh or sign in again.");
       setLoading(false);
       return;
     }
     setLoading(true);
+    setLoadError(null);
     try {
       const [mapRes, locRes] = await Promise.all([
         supabase
@@ -68,11 +72,12 @@ function Content() {
         setZoneCount(0);
       }
     } catch (err: unknown) {
+      setLoadError("The floor plan could not be loaded. Please try again; this does not mean it has been deleted.");
       toast.error(err instanceof Error ? err.message : "Failed to load map");
     } finally {
       setLoading(false);
     }
-  }, [companySlug]);
+  }, [companySlug, authLoading]);
 
   useEffect(() => {
     fetch();
@@ -91,8 +96,13 @@ function Content() {
           the map and watch live tag reads land in the right spot.
         </p>
 
-        {loading ? (
+        {authLoading || loading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : loadError ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-destructive">{loadError}</p>
+            <Button variant="outline" size="sm" onClick={fetch}>Try again</Button>
+          </div>
         ) : (
           <Card>
             <CardContent className="p-4 flex items-center gap-3">

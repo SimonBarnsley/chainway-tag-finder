@@ -71,7 +71,7 @@ function ViewPage() {
 
 function Viewer() {
   const { company } = Route.useParams();
-  const { companySlug, isAdmin } = useAuth();
+  const { companySlug, isAdmin, isLoading: authLoading } = useAuth();
 
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imgDims, setImgDims] = useState<{ w: number; h: number } | null>(null);
@@ -80,18 +80,22 @@ function Viewer() {
   const [scans, setScans] = useState<ScanRow[]>([]);
   const [itemByEpc, setItemByEpc] = useState<Map<string, ItemInfo>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [hoveredEpc, setHoveredEpc] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   const hasLoadedRef = useRef(false);
   const fetchAll = useCallback(async () => {
+    if (authLoading) return;
     if (!companySlug) {
+      setLoadError("Company details could not be loaded. Please refresh or sign in again.");
       setLoading(false);
       return;
     }
     // Only show the loading message on the first load; background refreshes
     // keep the current map on screen instead of blanking it every 15 seconds.
     if (!hasLoadedRef.current) setLoading(true);
+    setLoadError(null);
     try {
       const [mapRes, locRes] = await Promise.all([
         supabase
@@ -176,6 +180,7 @@ function Viewer() {
         setItemByEpc(m);
       }
     } catch (err: unknown) {
+      setLoadError("The floor plan could not be loaded. Please try Refresh; this does not mean it has been deleted.");
       if (!hasLoadedRef.current) {
         toast.error(err instanceof Error ? err.message : "Failed to load map");
       }
@@ -183,7 +188,7 @@ function Viewer() {
       hasLoadedRef.current = true;
       setLoading(false);
     }
-  }, [companySlug]);
+  }, [companySlug, authLoading]);
 
   useEffect(() => {
     fetchAll();
@@ -326,8 +331,10 @@ function Viewer() {
           </div>
         </div>
 
-        {loading ? (
+        {authLoading || loading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : loadError && !imageUrl ? (
+          <p role="alert" className="text-sm text-destructive">{loadError}</p>
         ) : !imageUrl ? (
           <Card>
             <CardContent className="p-6 text-center">
