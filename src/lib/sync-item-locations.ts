@@ -58,6 +58,16 @@ export async function syncItemLocationsForEpcs(
     }
   }
 
+  // Skip items already at their latest location, so repeated reads of the
+  // same tags don't rewrite every item on every reader post.
+  const { data: currentItems, error: currentError } = await db
+    .from("items")
+    .select("id, warehouse_location")
+    .eq("company_slug", companySlug)
+    .in("id", itemIds);
+  if (currentError) throw new Error("Could not load item locations");
+  const currentLocation = new Map((currentItems || []).map((i) => [i.id, i.warehouse_location]));
+
   let updated = 0;
   for (const [itemId, epcList] of itemEpcs.entries()) {
     let best: { location: string; last_seen: string } | null = null;
@@ -65,7 +75,7 @@ export async function syncItemLocationsForEpcs(
       const cur = epcLatest.get(epc);
       if (cur && (!best || cur.last_seen > best.last_seen)) best = cur;
     }
-    if (!best) continue;
+    if (!best || currentLocation.get(itemId) === best.location) continue;
 
     const { error } = await db
       .from("items")

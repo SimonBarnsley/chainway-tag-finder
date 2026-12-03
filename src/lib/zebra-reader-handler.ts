@@ -3,6 +3,16 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { autoLinkEpcsToItems } from "@/lib/auto-link-epcs";
 import { syncItemLocationsForEpcs } from "@/lib/sync-item-locations";
 import { redactReaderHeaders, redactReaderUrl } from "./reader-debug-redaction";
+import { Throttle, TtlCache } from "./reader-request-cache";
+
+type ResolvedReader = { id: string; hostname: string; name: string; is_active: boolean };
+
+// Chatty readers post many times a minute; these caches stop every post from
+// repeating the same lookups and writes (which caused backend timeouts).
+const lastSeenThrottle = new Throttle(30_000);
+const debugLogThrottle = new Throttle(60_000);
+const companyKeyCache = new TtlCache<string | null>(60_000);
+const readerCache = new TtlCache<{ reader: ResolvedReader | null; antennas: Record<number, string> }>(60_000);
 
 export const ZEBRA_CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +55,7 @@ export function xmlResponse(body: Record<string, unknown>, status = 200) {
  * active reader when the payload carries no hostname.
  */
 async function touchReader(companySlug: string, readerHostname: string | null) {
+  if (!lastSeenThrottle.shouldRun(`${companySlug}|${readerHostname ?? ""}`)) return;
   const now = new Date().toISOString();
   try {
     if (readerHostname) {
@@ -132,6 +143,8 @@ export async function handleZebraReaderPost(
     null;
 
   const writeDebug = async (parsedCount: number | null, parseError: string | null) => {
+    // At most one debug row per company and problem per minute.
+    if (!debugLogThrottle.shouldRun(`${companySlug}|${readerHostname ?? ""}|${parseError ?? ""}`)) return;
     try {
       await supabaseAdmin.from("zebra_reader_debug_logs").insert({
         company_slug: companySlug,
@@ -161,13 +174,17 @@ export async function handleZebraReaderPost(
   }
 
   // Per-company key first; companies without one fall back to the shared key.
-  const { data: companyKeyRow, error: companyKeyError } = await supabaseAdmin
-    .from("company_reader_keys" as never)
-    .select("api_key")
-    .eq("company_slug", companySlug)
-    .maybeSingle();
-  const companyKey = (companyKeyRow as { api_key?: string } | null)?.api_key;
-  if (companyKeyError) return respond({ error: "Reader authentication unavailable" }, 503);
+  let companyKey = companyKeyCache.get(companySlug);
+  if (companyKey === undefined) {
+    const { data: companyKeyRow, error: companyKeyError } = await supabaseAdmin
+      .from("company_reader_keys" as never)
+      .select("api_key")
+      .eq("company_slug", companySlug)
+      .maybeSingle();
+    if (companyKeyError) return respond({ error: "Reader authentication unavailable" }, 503);
+    companyKey = (companyKeyRow as { api_key?: string } | null)?.api_key ?? null;
+    companyKeyCache.set(companySlug, companyKey);
+  }
   const expectedKey = companyKey || process.env.ZEBRA_READER_API_KEY;
   if (!expectedKey || apiKey !== expectedKey) {
     await writeDebug(null, companyKey ? "invalid company api key" : "invalid api key");
@@ -217,36 +234,45 @@ export async function handleZebraReaderPost(
   // Keep the strongest read per EPC.
   tags = deduplicateTagReads(tags);
 
-  const antennaLocationMap: Record<number, string> = {};
-  let resolvedReader:
-    | { id: string; hostname: string; name: string; is_active: boolean }
-    | null = null;
-
-  if (readerHostname) {
-    const { data } = await supabaseAdmin
-      .from("fixed_readers")
-      .select("id, hostname, name, is_active")
-      .eq("hostname", readerHostname.toLowerCase())
-      .eq("company_slug", companySlug)
-      .maybeSingle();
-    resolvedReader = data ?? null;
-  }
-
-  // Fallback: if hostname wasn't sent (some FX9600 IoT Connector configs strip
-  // it), auto-resolve when the company has exactly one active reader.
-  if (!resolvedReader) {
-    const { data: companyReaders } = await supabaseAdmin
-      .from("fixed_readers")
-      .select("id, hostname, name, is_active")
-      .eq("company_slug", companySlug)
-      .eq("is_active", true);
-    if (companyReaders && companyReaders.length === 1) {
-      resolvedReader = companyReaders[0];
+  const readerCacheKey = `${companySlug}|${readerHostname?.toLowerCase() ?? ""}`;
+  let cachedReader = readerCache.get(readerCacheKey);
+  if (!cachedReader) {
+    let resolvedReader: ResolvedReader | null = null;
+    if (readerHostname) {
+      const { data } = await supabaseAdmin
+        .from("fixed_readers")
+        .select("id, hostname, name, is_active")
+        .eq("hostname", readerHostname.toLowerCase())
+        .eq("company_slug", companySlug)
+        .maybeSingle();
+      resolvedReader = data ?? null;
     }
+    // Fallback: if hostname wasn't sent (some FX9600 IoT Connector configs strip
+    // it), auto-resolve when the company has exactly one active reader.
+    if (!resolvedReader) {
+      const { data: companyReaders } = await supabaseAdmin
+        .from("fixed_readers")
+        .select("id, hostname, name, is_active")
+        .eq("company_slug", companySlug)
+        .eq("is_active", true);
+      if (companyReaders && companyReaders.length === 1) resolvedReader = companyReaders[0];
+    }
+    const antennas: Record<number, string> = {};
+    if (resolvedReader) {
+      const { data } = await supabaseAdmin
+        .from("reader_antennas")
+        .select("antenna_port, location")
+        .eq("reader_id", resolvedReader.id);
+      if (data) for (const a of data) antennas[a.antenna_port] = a.location;
+    }
+    cachedReader = { reader: resolvedReader, antennas };
+    readerCache.set(readerCacheKey, cachedReader);
   }
+  const resolvedReader = cachedReader.reader;
+  const antennaLocationMap = cachedReader.antennas;
 
-  // Tag batch received — mark the reader as seen.
-  if (resolvedReader) {
+  // Tag batch received — mark the reader as seen (throttled per reader).
+  if (resolvedReader && lastSeenThrottle.shouldRun(`${companySlug}|${readerHostname ?? ""}`)) {
     await supabaseAdmin
       .from("fixed_readers")
       .update({ last_seen_at: new Date().toISOString() })
@@ -258,14 +284,6 @@ export async function handleZebraReaderPost(
       { error: "Reader is disabled", hostname: resolvedReader.hostname },
       403
     );
-  }
-
-  if (resolvedReader) {
-    const { data: antennas } = await supabaseAdmin
-      .from("reader_antennas")
-      .select("antenna_port, location")
-      .eq("reader_id", resolvedReader.id);
-    if (antennas) for (const a of antennas) antennaLocationMap[a.antenna_port] = a.location;
   }
 
   const resolvedDeviceName = resolvedReader?.name || deviceName;
