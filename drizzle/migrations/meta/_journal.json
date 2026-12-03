@@ -85,6 +85,13 @@
       "when": 1796326806311,
       "tag": "0011_chainway_antenna_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796326982840,
+      "tag": "0012_apply_pending_chainway_antenna_changes",
+      "breakpoints": true
     }
   ]
 }

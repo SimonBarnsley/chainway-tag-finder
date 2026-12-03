@@ -675,6 +675,9 @@ export type Database = {
       }
       rfid_scans: {
         Row: {
+          chainway_antenna_port: number | null
+          chainway_read_at: string | null
+          chainway_reader_id: string | null
           company_slug: string
           device_name: string | null
           epc: string
@@ -690,6 +693,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          chainway_antenna_port?: number | null
+          chainway_read_at?: string | null
+          chainway_reader_id?: string | null
           company_slug: string
           device_name?: string | null
           epc: string
@@ -704,6 +710,9 @@ export type Database = {
           tid?: string | null
         }
         Update: {
+          chainway_antenna_port?: number | null
+          chainway_read_at?: string | null
+          chainway_reader_id?: string | null
           company_slug?: string
           device_name?: string | null
           epc?: string
@@ -941,6 +950,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      record_chainway_antenna_changes: {
+        Args: {
+          p_company_slug: string
+          p_device_name: string
+          p_reader_id: string
+          p_reads: Json
+        }
+        Returns: string[]
       }
       submit_handheld_scan: {
         Args: {
