@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Sign-in distinguishes failed account/company reads from membership rejection; verified Simon Barnsley membership and 12 matching/routing tests.
+- [ ] Verify password sign-in end-to-end: no password available, and restored-session browser remains at the loading gate.
 - [x] Map list, live view and editor now distinguish pending/failed company and map reads from confirmed absence; saved image and three zones verified intact.
 - [ ] Verify corrected Map screens end-to-end: restored user session remains at the sign-in loading gate in the test browser.
 - [x] Per-company tag records

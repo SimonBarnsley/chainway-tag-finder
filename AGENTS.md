@@ -15,3 +15,4 @@
 - Self sign-ups store only pending company membership; a tenant admin approval sets company_slug — knowing a company name must never grant access.
 - Password sign-in and MFA verification share signInDestination for role/company/device routing — verification must not send signed-in users to the public marketing page.
 - Map screens wait for their own auth/company lookup and distinguish failed reads from confirmed absence; uploads stay disabled during failed or pending loads — prevents false missing-plan messages and accidental replacement.
+- Company sign-in checks use the registered name linked by membership slug and report read failures separately from membership rejection; failed submissions cannot auto-redirect — avoids rejecting valid users during transient failures.

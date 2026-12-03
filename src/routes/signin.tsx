@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { isHandheldMode } from "@/lib/handheld-mode";
 import { signInDestination } from "@/lib/sign-in-destination";
+import { matchesSignInCompany } from "@/lib/sign-in-company";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
@@ -42,15 +43,14 @@ function SignInPage() {
   // True while a sign-in submission is validating the entered company, so the
   // auto-redirect effect waits until we know the user belongs to that company.
   const [checkingCompany, setCheckingCompany] = useState(false);
+  const [submissionStarted, setSubmissionStarted] = useState(false);
 
   useEffect(() => {
-    if (checkingCompany) return; // wait until the company check completes
+    if (checkingCompany || submissionStarted) return; // a failed company read must not auto-redirect
     if (!isLoading && isAuthenticated) {
       navigate(signInDestination({ companySlug, isAdmin, handheld: isHandheldMode() }));
     }
-  }, [isAuthenticated, isLoading, isAdmin, companySlug, checkingCompany, navigate]);
-
-  const normalize = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+  }, [isAuthenticated, isLoading, isAdmin, companySlug, checkingCompany, submissionStarted, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,24 +61,37 @@ function SignInPage() {
     }
     setLoading(true);
     setCheckingCompany(true);
+    setSubmissionStarted(true);
 
     try {
       await signIn(email, password);
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw new Error("Your sign-in session could not be checked. Please try again.");
       if (!user) throw new Error("Your sign-in session could not be confirmed. Please try again.");
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("company_slug, company_name, pending_company_name")
         .eq("user_id", user?.id ?? "")
         .single();
+      if (profileError) throw new Error("Your company details could not be loaded. Please try signing in again; this does not mean you are not registered.");
 
       if (profile && !profile.company_slug && profile.pending_company_name) {
         await supabase.auth.signOut();
         toast.error(`Your request to join "${profile.pending_company_name}" is waiting for an administrator to approve it.`);
         return;
       }
-      if (!profile || normalize(profile.company_name) !== normalize(company)) {
+      let registeredName: string | null = null;
+      if (profile?.company_slug) {
+        const { data: registeredCompany, error: companyError } = await supabase
+          .from("companies")
+          .select("name")
+          .eq("slug", profile.company_slug)
+          .maybeSingle();
+        if (companyError) throw new Error("Your registered company could not be checked. Please try again.");
+        registeredName = registeredCompany?.name ?? null;
+      }
+      if (!profile || !matchesSignInCompany(profile, company, registeredName)) {
         // Not registered under the entered company — reject and sign back out.
         await supabase.auth.signOut();
         toast.error(
@@ -87,10 +100,11 @@ function SignInPage() {
         return;
       }
 
-      const { data: roles } = await supabase
+      const { data: roles, error: rolesError } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", user.id);
+      if (rolesError) throw new Error("Your account permissions could not be loaded. Please try again.");
       const roleSet = new Set((roles ?? []).map((r) => r.role as string));
       const admin = roleSet.has("admin") || roleSet.has("super_admin");
 
