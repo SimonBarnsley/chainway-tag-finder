@@ -86,7 +86,10 @@ function Editor() {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const fetchAll = useCallback(async () => {
-    if (!companySlug) return;
+    if (!companySlug) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [mapRes, locRes] = await Promise.all([
