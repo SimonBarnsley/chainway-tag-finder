@@ -18,6 +18,12 @@ describe("existing RFID ingestion behaviour", () => {
   it("reads nested JSON with antenna zero and numeric RSSI", () => {
     expect(extractTagsFromJson({ data: { tags: [{ EPC: epc.toLowerCase(), RSSI: "-42", antenna: 0 }] } })).toEqual([{ epc, rssi: -42, antennaPort: 0 }]);
   });
+  it("reads Chainway URA4 tag reports with the reported antenna port", () => {
+    expect(extractTagsFromJson({
+      type: "Reader-tagReportingEvent",
+      data: [{ pcHex: "3000", epcHex: epc.toLowerCase(), rssi: "-63.5", count: 1, antennaPort: 2 }],
+    })).toEqual([{ epc, rssi: -63.5, antennaPort: 2 }]);
+  });
   it("reads XML attributes", () => {
     expect(extractTagsFromXml(`<tag epc="${epc}" rssi="-48" antenna="2"/>`)).toEqual([{ epc, rssi: -48, antennaPort: 2 }]);
   });

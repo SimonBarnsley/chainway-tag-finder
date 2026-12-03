@@ -62,7 +62,7 @@ export function extractTagsFromJson(payload: unknown): TagRead[] {
   const extractOne = (item: Record<string, unknown>) => {
     const epc =
       item?.epc || item?.EPC || item?.Epc || item?.idHex || item?.tagId || item?.tagID ||
-      item?.epcId || item?.EpcId || item?.TagId;
+      item?.epcId || item?.EpcId || item?.TagId || item?.epcHex;
     if (typeof epc !== "string" || epc.length < 4) return;
     const port =
       item?.antennaPort ?? item?.antenna_port ?? item?.antenna ?? item?.antPort ??
