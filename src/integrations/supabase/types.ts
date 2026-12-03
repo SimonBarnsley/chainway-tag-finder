@@ -927,6 +927,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      record_chainway_antenna_changes: {
+        Args: {
+          p_company_slug: string
+          p_reader_id: string
+          p_device_name: string
+          p_reads: Json
+        }
+        Returns: string[]
+      }
       can_manage_company: { Args: { _company: string }; Returns: boolean }
       cleanup_zebra_debug_logs: {
         Args: Record<PropertyKey, never>

@@ -5,7 +5,7 @@ import { syncItemLocationsForEpcs } from "@/lib/sync-item-locations";
 import { redactReaderHeaders, redactReaderUrl } from "./reader-debug-redaction";
 import { Throttle, TtlCache } from "./reader-request-cache";
 
-type ResolvedReader = { id: string; hostname: string; name: string; is_active: boolean };
+type ResolvedReader = { id: string; hostname: string; name: string; model: string | null; is_active: boolean };
 
 // Chatty readers post many times a minute; these caches stop every post from
 // repeating the same lookups and writes (which caused backend timeouts).
@@ -241,7 +241,7 @@ export async function handleZebraReaderPost(
     if (readerHostname) {
       const { data } = await supabaseAdmin
         .from("fixed_readers")
-        .select("id, hostname, name, is_active")
+        .select("id, hostname, name, model, is_active")
         .eq("hostname", readerHostname.toLowerCase())
         .eq("company_slug", companySlug)
         .maybeSingle();
@@ -252,7 +252,7 @@ export async function handleZebraReaderPost(
     if (!resolvedReader) {
       const { data: companyReaders } = await supabaseAdmin
         .from("fixed_readers")
-        .select("id, hostname, name, is_active")
+        .select("id, hostname, name, model, is_active")
         .eq("company_slug", companySlug)
         .eq("is_active", true);
       if (companyReaders && companyReaders.length === 1) resolvedReader = companyReaders[0];
@@ -304,19 +304,37 @@ export async function handleZebraReaderPost(
     };
   });
 
-  const { error } = await supabaseAdmin
-    .from("rfid_scans")
-    .upsert(records, { onConflict: "company_slug,epc", ignoreDuplicates: false });
+  let acceptedEpcs = records.map(({ epc }) => epc);
+  const chainwayReader = resolvedReader && readerHostname?.toLowerCase() === resolvedReader.hostname &&
+    overrides.defaultDeviceName === "Chainway UA4E Reader" && /^URA4$/i.test(resolvedReader.model ?? "")
+    ? resolvedReader
+    : null;
+  const result = chainwayReader
+    ? await supabaseAdmin.rpc("record_chainway_antenna_changes", {
+        p_company_slug: companySlug,
+        p_reader_id: chainwayReader.id,
+        p_device_name: resolvedDeviceName,
+        p_reads: records.map(({ epc, location, rssi }, index) => ({
+          epc, location, rssi: rssi ?? null,
+          antenna_port: Number.isInteger(tags[index].antennaPort) ? tags[index].antennaPort! : null,
+        })),
+      })
+    : await supabaseAdmin
+        .from("rfid_scans")
+        .upsert(records, { onConflict: "company_slug,epc", ignoreDuplicates: false });
+  const { error } = result;
 
   if (error) {
     await writeDebug(tags.length, `database error: ${error.message}`);
     return respond({ error: "Database error" }, 500);
   }
+  if (chainwayReader) acceptedEpcs = result.data ?? [];
+  if (acceptedEpcs.length === 0) return respond({ accepted: 0, linked: 0, timestamp: new Date().toISOString() });
 
   // Auto-link any new EPCs to items via SGTIN decoding.
   let linked = 0;
   try {
-    const linkResult = await autoLinkEpcsToItems(companySlug, tags.map((t) => t.epc));
+    const linkResult = await autoLinkEpcsToItems(companySlug, acceptedEpcs);
     linked = linkResult.linked;
   } catch (e) {
     console.error("auto-link failed:", e);
@@ -324,10 +342,10 @@ export async function handleZebraReaderPost(
 
   // Sync item warehouse_location to most recent scan location
   try {
-    await syncItemLocationsForEpcs(companySlug, tags.map((t) => t.epc));
+    await syncItemLocationsForEpcs(companySlug, acceptedEpcs);
   } catch (e) {
     console.error("sync-item-locations failed:", e);
   }
 
-  return respond({ accepted: tags.length, linked, timestamp: new Date().toISOString() });
+  return respond({ accepted: acceptedEpcs.length, linked, timestamp: new Date().toISOString() });
 }
